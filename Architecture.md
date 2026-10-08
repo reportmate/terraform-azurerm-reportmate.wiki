@@ -6,14 +6,14 @@ How the module is put together and how traffic moves through what it deploys.
 
 | Path | Contents |
 |---|---|
-| `main.tf` | Root module. Wires the eleven submodules together and passes values between them |
-| `variables.tf` | 81 root input variables |
+| `main.tf` | Root module. Wires the ten submodules together and passes values between them |
+| `variables.tf` | 79 root input variables |
 | `outputs.tf` | 6 root outputs |
 | `versions.tf` | Terraform and provider constraints, backend declaration, provider blocks |
 | `modules/` | The submodules, listed below |
 | `schemas/` | Database schema and migration SQL, plus PowerShell and Python migration runners |
-| `scripts/` | Health-check, status and maintenance-deploy helpers |
-| `pipelines/` | CI/CD templates for GitHub Actions and Azure DevOps |
+| `scripts/` | Health-check and status scripts (`check.ps1`, `status.ps1`), maintenance-job deploy scripts, database and secret helpers |
+| `pipelines/` | A README describing the deploy pipeline stages. The pipeline YAML files it names are not in the repo; you supply your own |
 | `terraform.tfvars.example`, `backend.tf.example` | Templates for the two gitignored config files |
 
 ## Submodules
@@ -22,7 +22,6 @@ How the module is put together and how traffic moves through what it deploys.
 |---|---|---|
 | `database` | always | PostgreSQL Flexible Server, database, firewall rules, `max_connections` |
 | `storage` | always | Storage account and the `osquery-ingest` queue |
-| `messaging` | always | Web PubSub |
 | `monitoring` | always | Log Analytics workspace, Application Insights |
 | `identity` | always | User-assigned managed identity and its role assignments |
 | `key_vault` | always (contents gated by `enable_key_vault`) | Key Vault and its secrets |
@@ -53,9 +52,9 @@ external on purpose and the module carries a warning comment about it: if it
 were internal, the dashboard would keep working over internal DNS while every
 agent silently 404'd.
 
-The API writes to Postgres and publishes to Web PubSub. Clients do not construct
-the Web PubSub URL — the API's negotiate endpoint hands back a URL and a
-short-lived token, so the hub name lives in the API, not in Terraform.
+The API writes to Postgres. The dashboard picks up changes by polling the API;
+the module provisions no real-time messaging service, and the API skips event
+broadcasting because its `EVENTS_CONNECTION` setting is left unset.
 
 Front Door, when enabled, has a single origin group pointing at the dashboard
 only. There is no route to the API through Front Door; the comment in
@@ -78,8 +77,9 @@ pulls and, on the dashboard, for Key Vault secret references.
 | Scale rule | platform default | declared HTTP concurrency rule, set to `api_db_pool_max` |
 
 Sensitive values on both apps are Container Apps secrets referenced by
-`secret_name`, not plain `env` entries: the database URL, the client passphrase,
-the internal API secret, the kiosk tokens, and the Web PubSub connection string.
+`secret_name`, not plain `env` entries: the database URL, the client passphrase
+and the internal API secret on both apps, plus the kiosk tokens on the
+dashboard.
 The code comments are explicit that this is so a routine `az containerapp show`
 does not print credentials.
 
@@ -87,6 +87,62 @@ The dashboard additionally pulls `NEXTAUTH_SECRET` and `AZURE_AD_CLIENT_SECRET`
 from Key Vault by reference, using the managed identity — but only when both
 `key_vault_uri` and `auth_secrets` are non-null, i.e. when `enable_key_vault` is
 true.
+
+## Container environment
+
+What the containers module sets on each container app. "Secret" means the value
+is a Container Apps secret referenced by name; "Key Vault" means a Container
+Apps secret resolved from the vault through the managed identity, present only
+when `enable_key_vault` is true.
+
+Dashboard (`frontend_container_name`):
+
+| Variable | Value |
+|---|---|
+| `NODE_ENV` | `production` |
+| `PORT`, `HOSTNAME` | `3000`, `0.0.0.0` |
+| `DATABASE_URL` | Secret `db-url` |
+| `API_BASE_URL` | `http://<api_container_name>`, the internal address |
+| `NEXT_PUBLIC_API_BASE_URL` | `https://<API ingress FQDN>` |
+| `API_INTERNAL_SECRET` | Secret `api-internal-secret`, from `api_internal_secret` |
+| `REPORTMATE_PASSPHRASE` | Secret `client-passphrase`, from `client_passphrases` |
+| `KIOSK_TOKENS` | Secret `kiosk-tokens`, from `kiosk_tokens` |
+| `HOST`, `VERCEL_URL`, `NEXT_PUBLIC_VERCEL_URL` | The site hostname: `custom_domain_name` when the custom domain is enabled, otherwise `<frontend_container_name>.<environment default domain>` |
+| `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_URL`, `NEXTAUTH_URL`, `NEXTAUTH_URL_INTERNAL` | `https://` plus the site hostname |
+| `AUTH_TRUST_HOST` | `true` |
+| `NEXTAUTH_SECRET` | Key Vault `nextauth-secret` |
+| `AZURE_AD_CLIENT_SECRET` | Key Vault `auth-client-secret` |
+| `AZURE_AD_CLIENT_ID`, `NEXT_PUBLIC_AZURE_AD_CLIENT_ID` | `azure_ad_client_id` |
+| `AZURE_AD_TENANT_ID` | `azure_ad_tenant_id` |
+| `AUTH_PROVIDERS`, `DEFAULT_AUTH_PROVIDER` | `azure-ad` |
+| `ALLOWED_DOMAINS` | `allowed_domains` |
+| `REQUIRE_EMAIL_VERIFICATION` | `false` |
+| `NEXT_PUBLIC_AUTO_SSO` | `false` |
+| `CONTAINER_IMAGE_TAG`, `NEXT_PUBLIC_VERSION` | `frontend_image_tag` |
+| `BUILD_ID`, `NEXT_PUBLIC_BUILD_ID` | Last seven characters of `frontend_image_tag` |
+| `BUILD_TIME`, `NEXT_PUBLIC_BUILD_TIME` | `timestamp()` at plan time |
+| `AZURE_CLIENT_ID` | The managed identity's client ID |
+
+Because `BUILD_TIME` and `NEXT_PUBLIC_BUILD_TIME` come from `timestamp()`,
+every plan shows an in-place update to the dashboard container app.
+
+API (`api_container_name`):
+
+| Variable | Value |
+|---|---|
+| `DATABASE_URL` | Secret `db-url`: `postgresql://<db_username>:<db_password>@<server FQDN>:5432/<db_name>?sslmode=require` |
+| `REPORTMATE_PASSPHRASE` | Secret `client-passphrase`, from `client_passphrases` |
+| `API_INTERNAL_SECRET` | Secret `api-internal-secret` |
+| `APPLICATIONINSIGHTS_CONNECTION_STRING` | The Application Insights connection string |
+| `ENVIRONMENT` | `production` |
+| `ENABLE_OIDC_AUTH` | `enable_oidc_api` |
+| `OIDC_ISSUERS`, `OIDC_AUDIENCE` | From the `auth` module; the audience is empty when OIDC is off |
+| `DB_POOL_MAX`, `DB_POOL_MIN` | `api_db_pool_max`, `api_db_pool_min` |
+
+The API's CORS block allows `https://<frontend_container_name>.<environment
+default domain>` and, when the custom domain is enabled,
+`https://<custom_domain_name>`, with credentials, methods `GET`, `POST`, `PUT`,
+`DELETE` and `OPTIONS`, and a one-hour preflight cache.
 
 ## The connection budget
 

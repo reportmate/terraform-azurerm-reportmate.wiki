@@ -44,6 +44,7 @@ db_password = "REPLACE-WITH-A-GENERATED-PASSWORD"
 container_registry_name  = "examplereportmateacr"
 existing_registry_server = "ghcr.io/reportmate"
 use_custom_registry      = false
+frontend_image_name      = "web"
 
 allowed_domains     = "example.com"
 api_internal_secret = "REPLACE-WITH-A-GENERATED-SECRET"
@@ -54,6 +55,14 @@ azure_ad_tenant_id = "00000000-0000-0000-0000-000000000000"
 
 devops_resource_infrasec_group_object_id = "00000000-0000-0000-0000-000000000000"
 ```
+
+The published images are `ghcr.io/reportmate/web` and
+`ghcr.io/reportmate/reportmate-api`. The module builds each image reference as
+`<existing_registry_server>/<image name>:<tag>`, and `frontend_image_name`
+defaults to `reportmate`, so set it to `web` when pulling from
+`ghcr.io/reportmate`. `api_image_name` already defaults to `reportmate-api`.
+Both container apps declare the registry with the managed identity as the
+credential.
 
 Generate the two secrets rather than inventing them:
 
@@ -73,7 +82,7 @@ terraform apply tfplan
 ```
 
 The first apply creates the PostgreSQL server, the Container Apps environment
-and both container apps, the Key Vault and its secrets, Web PubSub, Log
+and both container apps, the Key Vault and its secrets, Log
 Analytics and Application Insights, the managed identity and its role
 assignments, the maintenance job, and the Entra ID app registration. Front Door
 and the Function App are only created if you opted into them.

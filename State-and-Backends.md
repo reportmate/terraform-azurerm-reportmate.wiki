@@ -47,7 +47,7 @@ ones. For this module that includes at minimum:
 
 - The PostgreSQL administrator password, and the full connection string built
   from it.
-- The Web PubSub primary connection string and the storage account access key.
+- The storage account access key and connection string.
 - The Application Insights instrumentation key and connection string.
 - The generated Entra ID client secret and the generated NextAuth secret.
 - `client_passphrases`, `api_internal_secret`, `kiosk_tokens`, and every Teams

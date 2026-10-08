@@ -5,7 +5,8 @@ way the file groups them. A variable with no default is required — there are
 eleven of those.
 
 Submodules have their own variables; the ones the root module does not pass
-through are noted at the bottom.
+through are noted at the bottom, and every submodule variable is listed on
+[[Submodules]].
 
 ## Required
 
@@ -60,13 +61,6 @@ through are noted at the bottom.
 | `storage_tier` | `string` | `"Standard"` | Storage account tier |
 | `storage_replication` | `string` | `"LRS"` | Replication type |
 
-## Messaging
-
-| Name | Type | Default | Description |
-|---|---|---|---|
-| `web_pubsub_name` | `string` | `"reportmate-signalr"` | Web PubSub service name |
-| `web_pubsub_sku` | `string` | `"Standard_S1"` | Web PubSub SKU. Free caps at 20 connections and 20k messages/day |
-
 ## Monitoring
 
 | Name | Type | Default | Description |
@@ -108,7 +102,7 @@ Everything here is inert unless `enable_functions` is true.
 | `container_environment_name` | `string` | `"reportmate-env"` | Container Apps environment name |
 | `frontend_container_name` | `string` | `"reportmate-web-app-prod"` | Dashboard container app name. Also used to build the CORS origin and the internal DNS name |
 | `api_container_name` | `string` | `"reportmate-functions-api"` | API container app name. The dashboard reaches it at `http://<this name>` |
-| `frontend_image_name` | `string` | `"reportmate"` | Dashboard image name, without registry prefix |
+| `frontend_image_name` | `string` | `"reportmate"` | Dashboard image name, without registry prefix. The published dashboard image is `ghcr.io/reportmate/web`, so set `web` when `existing_registry_server` is `ghcr.io/reportmate` |
 | `api_image_name` | `string` | `"reportmate-api"` | API image name, without registry prefix |
 | `frontend_image_tag` | `string` | `"latest"` | Dashboard image tag. Ignored after create — the deploy pipeline owns the running image |
 | `api_image_tag` | `string` | `"latest"` | API image tag, same caveat |
@@ -158,6 +152,14 @@ Everything here is inert unless `enable_functions` is true.
 | `nextauth_secret` | `string`, sensitive | `null` | Session encryption secret. Generated if not supplied |
 | `enable_key_vault` | `bool` | `true` | Create the Key Vault and route the dashboard's auth secrets through it. When false, the dashboard gets no `NEXTAUTH_SECRET` or `AZURE_AD_CLIENT_SECRET` |
 
+`auth_providers`, `default_auth_provider`, `allowed_auth_domains` and
+`require_email_verification` reach only the `auth` module's
+`environment_variables` and `container_app_env_vars` outputs. The dashboard
+container itself is given `AUTH_PROVIDERS=azure-ad`,
+`DEFAULT_AUTH_PROVIDER=azure-ad`, `REQUIRE_EMAIL_VERIFICATION=false`, and
+`ALLOWED_DOMAINS` from `allowed_domains`. See [[Architecture]] for the full
+container environment.
+
 ## App ownership and authorization
 
 | Name | Type | Default | Description |
@@ -180,7 +182,7 @@ Off by default. Enabling it creates Entra objects.
 ## Submodule variables not exposed at the root
 
 These exist in a submodule and are left at their default because the root module
-never passes them. Changing them means editing the submodule.
+never passes them. Changing them means editing the submodule or the module call in `main.tf`.
 
 | Module | Variable | Default | Effect |
 |---|---|---|---|
@@ -188,6 +190,9 @@ never passes them. Changing them means editing the submodule.
 | `containers` | `default_site_url` | `""` | Overrides the derived site hostname |
 | `maintenance` | `event_retention_days` | passed as `30` by the root | Days of events the cleanup job keeps |
 | `maintenance` | `schedule_cron` | passed as `0 2 * * *` by the root | Cleanup schedule |
+| `maintenance` | `db_name`, `db_user`, `job_name`, `resource_prefix` | `reportmate`, `reportmate`, `reportmate-db-maintenance`, `reportmate` | The job connects as `db_user` to `db_name` regardless of the root `db_username` and `db_name`, so a deployment that changes either must also change these |
+| `key_vault` | `api_base_url`, `frontend_url` | `null` | Optional URL secrets; the root leaves them unset to avoid a dependency cycle |
+| `database` | `api_endpoint` | `""` | Declared but unused |
 | `key_vault` | `sku_name`, `enable_purge_protection`, `soft_delete_retention_days`, `default_network_action`, `allowed_ips` | `standard`, `true`, `7`, `Allow`, `[]` | Vault SKU, protection and network posture |
 | `key_vault` | `macdev_*`, `ssh_password`, `auth_*` | `""` | Optional extra secrets the vault will store if given values |
 | `networking` | `endpoint_name`, `enable_auto_sso` | `reportmate-endpoint`, `true` | Front Door endpoint name; the auto-SSO variable is currently unused (`auto-sso.tf` is empty) |

@@ -6,6 +6,7 @@
 - [[Architecture]]
 - [[Inputs]]
 - [[Outputs]]
+- [[Submodules]]
 - [[Resources]]
 - [[State-and-Backends]]
 - [[Upgrading]]

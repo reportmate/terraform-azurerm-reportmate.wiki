@@ -103,6 +103,10 @@ principal lists. Assign the roles in the same apply that flips the flag.
    PostgreSQL server or database will fail on `prevent_destroy` rather than
    proceed — that is the intended behaviour, not a bug to work around.
 3. Expect the two identifier-URI `null_resource`s to always show as changing.
-4. Apply, then confirm the running image tags did not move. If they did, the
+4. If the existing deployment includes a Web PubSub service from an older
+   module version, the plan destroys it together with its role assignment and
+   the `webpubsub-connection-string` vault secret. The current module has no
+   messaging module, and nothing reads those resources.
+5. Apply, then confirm the running image tags did not move. If they did, the
    `ignore_changes` blocks were removed and the apply rolled the running image
    back to the tfvars value.

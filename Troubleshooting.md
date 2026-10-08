@@ -154,19 +154,6 @@ Terraform owns the Function App's `app_settings` outright. A setting added with
 `az functionapp config appsettings set` survives until the next apply and then
 vanishes. Put it in `function_app_additional_settings`.
 
-### Web PubSub shows zero connections, so it looks unused
-
-It has been concluded once already that Web PubSub could be removed on this
-evidence, and that was wrong. The dashboard was negotiating against the public
-API URL instead of the same-origin proxy that carries the internal secret, so
-the auth-gated negotiate endpoint returned 401 to every browser and the client
-fell back to polling without surfacing anything. The service was working the
-whole time.
-
-Clients never construct the WebSocket URL. The API's negotiate endpoint returns
-the URL, a short-lived token, and the hub name. Check the negotiate response
-before concluding anything from connection metrics.
-
 ### Ingestion stopped part-way through a day
 
 `log_daily_quota_gb` (default 2) pauses Log Analytics ingestion for the

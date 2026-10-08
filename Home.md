@@ -2,8 +2,7 @@
 
 This repo is the Terraform module that deploys a complete ReportMate stack on
 Azure: a PostgreSQL Flexible Server, two Container Apps (the Next.js dashboard
-and the FastAPI backend), Web PubSub for the live event stream, Key Vault,
-Application Insights, an Entra ID app registration for sign-in, and an optional
+and the FastAPI backend), Key Vault, Application Insights, an Entra ID app registration for sign-in, and an optional
 Front Door in front of a custom domain.
 
 It does not contain the application code. The dashboard and API images are
@@ -13,9 +12,8 @@ their configuration.
 ## Where this sits
 
 ReportMate agents on Windows and macOS post telemetry to the API. The API writes
-to Postgres and broadcasts change events over Web PubSub. The dashboard reads
-through the API and subscribes to the event stream. This module provisions
-everything under that description except the agents.
+to Postgres. The dashboard reads through the API, polling it for updates. This
+module provisions everything under that description except the agents.
 
 | Repo | What it is |
 |---|---|
@@ -39,6 +37,7 @@ everything under that description except the agents.
 | [[Architecture]] | Module layout, traffic flow, how the two containers talk |
 | [[Inputs]] | Every root input variable, with type, default and meaning |
 | [[Outputs]] | Every root output |
+| [[Submodules]] | Every submodule variable and output, and what the root module passes |
 | [[Resources]] | Every Azure and Entra object the module creates |
 | [[State-and-Backends]] | Backend wiring, what is in state, `prevent_destroy` |
 | [[Upgrading]] | Provider constraints, image tags, and changes that force a rebuild |

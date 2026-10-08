@@ -41,7 +41,7 @@ There is deliberately no Front Door route to the API. All traffic enters through
 the dashboard, which adds the internal auth header before proxying.
 
 There is no virtual network, subnet, private endpoint or private DNS zone
-anywhere in the module. The database, Key Vault and Web PubSub are all reachable
+anywhere in the module. The database and Key Vault are reachable
 over public endpoints, gated by firewall rules and RBAC rather than by network
 isolation.
 
@@ -59,8 +59,8 @@ isolation.
 
 Both container apps hold their sensitive configuration as Container Apps
 secrets: `db-url`, `client-passphrase`, `api-internal-secret`, `kiosk-tokens` on
-the dashboard, and `db-url`, `events-connection`, `client-passphrase`,
-`api-internal-secret` on the API. When Key Vault is enabled the dashboard also
+the dashboard, and `db-url`, `client-passphrase`, `api-internal-secret` on the
+API. When Key Vault is enabled the dashboard also
 declares two Key Vault reference secrets resolved through the managed identity.
 
 ## Scheduled maintenance — `modules/maintenance`
@@ -96,16 +96,6 @@ Created only when `enable_functions` is true.
 | `azurerm_key_vault_access_policy` | `functions` | Get/List secret permissions on the vault this stack creates |
 | `azurerm_role_assignment` | `functions_external_secrets` | Key Vault Secrets User on each vault in `function_app_external_secret_vault_ids`. RBAC rather than an access policy, because RBAC-enabled vaults ignore access policies |
 
-## Messaging — `modules/messaging`
-
-| Type | Name | Purpose |
-|---|---|---|
-| `azurerm_web_pubsub` | `main` | The dashboard's live event stream, capacity 1, public network access enabled. Standard is required rather than incidental: Free caps at 20 connections and 20k messages/day |
-| `random_id` | `pubsub_suffix` | Unused suffix generator |
-
-Clients never build the WebSocket URL themselves. The API's negotiate endpoint
-returns the URL and a short-lived token, and names the hub.
-
 ## Identity and access — `modules/identity`
 
 | Type | Name | Purpose |
@@ -113,7 +103,6 @@ returns the URL and a short-lived token, and names the hub.
 | `azurerm_user_assigned_identity` | `main` | The identity both container apps run as |
 | `azurerm_role_assignment` | `storage_blob_contributor` | Storage Blob Data Contributor on the storage account |
 | `azurerm_role_assignment` | `storage_queue_contributor` | Storage Queue Data Contributor on the storage account |
-| `azurerm_role_assignment` | `web_pubsub_service_owner` | Web PubSub Service Owner |
 | `azurerm_role_assignment` | `monitoring_contributor` | Monitoring Contributor on Application Insights |
 | `azurerm_role_assignment` | `pipeline_contributor` | Contributor on the resource group for a CI/CD service principal. Only with `enable_pipeline_permissions` and a non-empty `pipeline_service_principal_id` |
 
@@ -135,7 +124,7 @@ Secrets always written: `db-password`, `postgres-server-name`, `db-username`,
 `custom-domain-name`, `nextauth-secret`.
 
 Secrets written only when the corresponding value is non-null or non-empty:
-`storage-connection-string`, `webpubsub-connection-string`,
+`storage-connection-string`,
 `appinsights-connection-string`, `reportmate-api-base-url`,
 `reportmate-frontend-url`, `auth-client-id`, `auth-client-secret`,
 `auth-tenant-id`, `ssh-password`, and the five `macdev-*` signing secrets.

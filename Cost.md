@@ -18,8 +18,7 @@ In rough order of contribution for a default deployment:
    allowance is charged per GB and doubled if geo-redundant.
 3. **Log Analytics and Application Insights.** Charged per GB ingested and per
    GB retained beyond the free retention period.
-4. **Front Door and Web PubSub**, if enabled — both are fixed monthly floors
-   rather than usage-scaled at these volumes.
+4. **Front Door**, if enabled — a fixed monthly floor plus usage charges.
 
 The dashboard container (0.5 vCPU / 1 GiB, 1–5 replicas) is comparatively cheap.
 Its sizing is hardcoded in the containers module, not a variable.
@@ -67,13 +66,6 @@ Application Insights is already configured at 50% sampling, which halves
 telemetry ingest. The module's comments describe a real incident where a single
 container emitted ~19 GB in 30 days, most of it one log line per HTTP header —
 the caps exist because of that.
-
-### Messaging
-
-`web_pubsub_sku` defaults to `Standard_S1` with capacity 1. The Free tier caps at
-20 concurrent connections and 20k messages/day, which is enough for a lab or a
-demo but not for a dashboard several people leave open. This is a fixed monthly
-cost with no usage component at one unit.
 
 ### Edge
 
