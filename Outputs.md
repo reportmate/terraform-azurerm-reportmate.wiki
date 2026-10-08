@@ -20,8 +20,8 @@ None are marked sensitive.
 
 ## Reaching the things that are not output
 
-Until the root module grows outputs for them, get these from the CLI or by
-adding your own `output` block referencing the submodule.
+Get these from the CLI, or add your own `output` block referencing the
+submodule.
 
 | What you want | Submodule output | CLI alternative |
 |---|---|---|
@@ -30,7 +30,7 @@ adding your own `output` block referencing the submodule.
 | PostgreSQL FQDN | `module.database.postgres_fqdn` | `az postgres flexible-server show --name <server> --resource-group rg-reportmate-prod --query fullyQualifiedDomainName -o tsv` |
 | Key Vault URI | `module.key_vault[0].key_vault_uri` | `az keyvault show --name kv-reportmate-prod --query properties.vaultUri -o tsv` |
 | Entra client ID | `module.auth.application_id` | `az ad app list --display-name ReportMate --query "[].appId" -o tsv` |
-| Front Door endpoint | `module.networking[0].front_door_endpoint` | `az afd endpoint show` |
+| Front Door endpoint | `module.networking[0].front_door_endpoint` | `az afd endpoint show --profile-name reportmate-frontdoor --endpoint-name reportmate-endpoint --resource-group rg-reportmate-prod --query hostName -o tsv` |
 
 ## Submodule outputs
 

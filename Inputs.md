@@ -19,7 +19,7 @@ through are noted at the bottom, and every submodule variable is listed on
 | `existing_registry_server` | `string` | Registry server URL used when `use_custom_registry` is false |
 | `allowed_domains` | `string` | Comma-separated email domains permitted to sign in, e.g. `example.edu,alumni.example.edu`. No default on purpose: the application treats an empty allow-list as "permit every domain" |
 | `api_internal_secret` | `string`, sensitive | Shared secret for dashboard-to-API calls inside the Container Apps environment |
-| `key_vault_name` | `string` | Key Vault name. Globally unique, 3–24 alphanumeric characters |
+| `key_vault_name` | `string` | Key Vault name. Globally unique; Azure allows 3–24 letters, digits and hyphens. The module does not validate it |
 | `azure_ad_client_id` | `string` | Entra ID application (client) ID |
 | `azure_ad_tenant_id` | `string` | Entra ID tenant (directory) ID |
 | `devops_resource_infrasec_group_object_id` | `string` | Object ID of the group granted Key Vault Administrator |
@@ -42,7 +42,7 @@ through are noted at the bottom, and every submodule variable is listed on
 | `db_storage_mb` | `number` | `262144` | Storage floor in MB. Only applies at create time; auto-grow owns it afterwards and the resource ignores later changes |
 | `db_backup_retention_days` | `number` | `35` | Point-in-time restore window. Validated to 7–35 |
 | `db_geo_redundant_backup` | `bool` | `false` | Replicate backups to the paired region. Create-time only — flipping it on an existing server is a rebuild |
-| `allowed_ips` | `list(string)` | `[]` | Extra client CIDRs allowed to reach the database, on top of the always-present Azure-services rule. `"0.0.0.0/0"` creates an allow-all rule |
+| `allowed_ips` | `list(string)` | `[]` | Extra client addresses allowed to reach the database, on top of the always-present Azure-services rule. Each entry becomes a single-address rule: the module keeps only the part before `/`, so `203.0.113.0/24` admits `203.0.113.0` alone. `"0.0.0.0/0"` creates an allow-all rule |
 
 ## API scaling and connection pool
 
@@ -114,7 +114,7 @@ Everything here is inert unless `enable_functions` is true.
 |---|---|---|---|
 | `environment` | `string` | `"prod"` | `dev`, `prod` or `both`. Validated. Drives the app display name, whether app-role assignment is required, whether admin consent is auto-granted, and whether a `localhost:3000` redirect URI is added |
 | `deploy_dev` | `bool` | `false` | Deploy a development container app. No dev container app is currently defined in the containers module |
-| `deploy_prod` | `bool` | `true` | Deploy the production dashboard container app |
+| `deploy_prod` | `bool` | `true` | Deploy the dashboard container app. The app is also created whenever `environment` is `prod` or `both`, so `false` only takes effect with `environment = "dev"` |
 
 ## Networking
 

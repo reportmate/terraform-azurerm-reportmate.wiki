@@ -32,7 +32,13 @@ mistaken destroy of the application resources cannot take the state with it.
 
 ```
 az group create --name rg-terraform-state --location canadacentral
+```
+
+```
 az storage account create --name examplestatestore --resource-group rg-terraform-state --sku Standard_LRS
+```
+
+```
 az storage container create --name terraform-state --account-name examplestatestore
 ```
 
@@ -74,7 +80,7 @@ replacement.
 
 ## Conditional module addresses
 
-Two modules use `count`, so their state addresses are indexed:
+Three modules use `count`, so their state addresses are indexed:
 
 | Module | Address | Present when |
 |---|---|---|
@@ -122,12 +128,13 @@ Use `function_app_additional_settings` instead.
 
 ## Provisioners that run on every apply
 
-Two `null_resource`s use `always_run = timestamp()` triggers, so they execute on
-every apply and shell out to `az ad app update`. This means:
+The `auth` module's `null_resource`s use `always_run = timestamp()` triggers, so
+they execute on every apply and shell out to `az ad app update`. One always
+exists; the second exists only when `enable_oidc_api` is true. This means:
 
 - The apply host needs a working Azure CLI login, not just provider
   credentials.
-- Plans are never fully clean — those two resources always show as changing.
+- Plans are never fully clean — those resources always show as changing.
 
-Both provisioners use `on_failure = continue`, so a transient Entra failure does
+The provisioners use `on_failure = continue`, so a transient Entra failure does
 not fail the apply; the next run retries.

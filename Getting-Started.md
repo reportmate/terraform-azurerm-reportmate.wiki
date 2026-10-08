@@ -12,9 +12,17 @@ The module does not create either.
 az group create --name rg-reportmate-prod --location canadacentral
 ```
 
+Then the state storage: a resource group, a storage account and a container.
+
 ```
 az group create --name rg-terraform-state --location canadacentral
+```
+
+```
 az storage account create --name examplestatestore --resource-group rg-terraform-state --sku Standard_LRS
+```
+
+```
 az storage container create --name terraform-state --account-name examplestatestore
 ```
 
@@ -76,8 +84,13 @@ openssl rand -base64 32
 terraform init -backend-config=backend.tfvars
 ```
 
+Plan to a file, then apply that plan.
+
 ```
 terraform plan -out=tfplan
+```
+
+```
 terraform apply tfplan
 ```
 
@@ -106,11 +119,13 @@ az containerapp show --name reportmate-functions-api --resource-group rg-reportm
 
 ## 6. Initialise the database schema
 
-The infrastructure creates an empty database. The schema is applied by the API,
-not by Terraform — the `database` module's `null_resource` only prints a
-summary. The repo's `schemas/` directory holds the migration SQL and the
-`run-migrations.ps1` / `run_migration.py` helpers, and the API exposes an
-init endpoint that the module's own output text points at.
+Terraform creates an empty database and applies no schema. The API container
+runs its Alembic migrations at startup, before it serves traffic, so the schema
+arrives with the first API revision. The `database` module's `null_resource`
+only prints a summary; the `init-db` curl command in that summary names an
+endpoint the API does not serve, so ignore it. The repo's `schemas/` directory
+holds older migration SQL and the `run-migrations.ps1` / `run_migration.py`
+helpers.
 
 ## 7. Point an agent at it
 

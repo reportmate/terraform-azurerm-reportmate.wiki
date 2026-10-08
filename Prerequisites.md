@@ -8,8 +8,8 @@ not as a warning.
 
 | Tool | Constraint | Why |
 |---|---|---|
-| Terraform | `>= 1.5` (from `versions.tf`) | The module uses `removed` blocks and resource `precondition`s |
-| Azure CLI | any recent version | Two `null_resource` provisioners shell out to `az ad app update`, and the CLI login is the default credential source |
+| Terraform | 1.7 or later (`versions.tf` declares `>= 1.5`) | `main.tf` contains a `removed` block, which Terraform 1.7 introduced, and resource `precondition`s |
+| Azure CLI | any recent version | A `null_resource` provisioner shells out to `az ad app update` on every apply (a second one when `enable_oidc_api` is true), and the CLI login is the default credential source |
 
 The `azurerm` provider is pinned to `~> 4.33`, `azuread` to `~> 2.0`, plus
 `random ~> 3.1` and `null ~> 3.1`. The `auth` module additionally requires
@@ -94,7 +94,7 @@ the object id of whichever Entra group should administer the vault.
 |---|---|
 | `db_password` | PostgreSQL administrator password |
 | `api_internal_secret` | Shared secret the dashboard sends to the API on internal calls |
-| `key_vault_name` | Globally unique, 3–24 characters |
+| `key_vault_name` | Globally unique, 3–24 letters, digits and hyphens |
 | `allowed_domains` | Comma-separated sign-in domains. Required deliberately: an empty value makes the app permit every domain |
 
 Keep these in a gitignored `terraform.tfvars` — `*.tfvars` is ignored by the

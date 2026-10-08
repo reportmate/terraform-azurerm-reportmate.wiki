@@ -15,18 +15,18 @@ ReportMate agents on Windows and macOS post telemetry to the API. The API writes
 to Postgres. The dashboard reads through the API, polling it for updates. This
 module provisions everything under that description except the agents.
 
-| Repo | What it is |
-|---|---|
-| [reportmate-api](https://github.com/reportmate/reportmate-api) | FastAPI ingest + query backend |
-| [reportmate-app-web](https://github.com/reportmate/reportmate-app-web) | Next.js dashboard |
-| [reportmate-client-win](https://github.com/reportmate/reportmate-client-win) | Windows agent (C# / .NET) |
-| [reportmate-client-mac](https://github.com/reportmate/reportmate-client-mac) | macOS agent |
-| [reportmate-cli](https://github.com/reportmate/reportmate-cli) | Cross-platform admin CLI |
-| [reportmate-mcp](https://github.com/reportmate/reportmate-mcp) | MCP server exposing the fleet to AI agents |
-| [terraform-azurerm-reportmate](https://github.com/reportmate/terraform-azurerm-reportmate) | Azure deployment module |
-| [terraform-aws-reportmate](https://github.com/reportmate/terraform-aws-reportmate) | AWS deployment module |
-| [selfhosted-docker-reportmate](https://github.com/reportmate/selfhosted-docker-reportmate) | Docker Compose stack + Packer appliance |
-| [reportmate-website](https://github.com/reportmate/reportmate-website) | Marketing site, reportmate.app |
+| Repo | What it is | Wiki |
+|---|---|---|
+| [reportmate-api](https://github.com/reportmate/reportmate-api) | FastAPI ingest + query backend | [wiki](https://github.com/reportmate/reportmate-api/wiki) |
+| [reportmate-app-web](https://github.com/reportmate/reportmate-app-web) | Next.js dashboard | [wiki](https://github.com/reportmate/reportmate-app-web/wiki) |
+| [reportmate-client-win](https://github.com/reportmate/reportmate-client-win) | Windows agent (C# / .NET) | [wiki](https://github.com/reportmate/reportmate-client-win/wiki) |
+| [reportmate-client-mac](https://github.com/reportmate/reportmate-client-mac) | macOS agent | [wiki](https://github.com/reportmate/reportmate-client-mac/wiki) |
+| [reportmate-cli](https://github.com/reportmate/reportmate-cli) | Cross-platform admin CLI | [wiki](https://github.com/reportmate/reportmate-cli/wiki) |
+| [reportmate-mcp](https://github.com/reportmate/reportmate-mcp) | MCP server exposing the fleet to AI agents | [wiki](https://github.com/reportmate/reportmate-mcp/wiki) |
+| [terraform-azurerm-reportmate](https://github.com/reportmate/terraform-azurerm-reportmate) | Azure deployment module | this wiki |
+| [terraform-aws-reportmate](https://github.com/reportmate/terraform-aws-reportmate) | AWS deployment module | [wiki](https://github.com/reportmate/terraform-aws-reportmate/wiki) |
+| [selfhosted-docker-reportmate](https://github.com/reportmate/selfhosted-docker-reportmate) | Docker Compose stack + Packer appliance | [wiki](https://github.com/reportmate/selfhosted-docker-reportmate/wiki) |
+| [reportmate-website](https://github.com/reportmate/reportmate-website) | Marketing site, reportmate.app | [wiki](https://github.com/reportmate/reportmate-website/wiki) |
 
 ## Contents
 
@@ -46,7 +46,8 @@ module provisions everything under that description except the agents.
 
 ## Quick facts
 
-- Terraform `>= 1.5`, `azurerm ~> 4.33`, `azuread ~> 2.0`.
+- `versions.tf` declares Terraform `>= 1.5`, `azurerm ~> 4.33`, `azuread ~> 2.0`;
+  the `removed` block in `main.tf` needs Terraform 1.7 or later.
 - The backend is declared as `backend "azurerm" {}` with no inline settings, so
   it must be supplied at `terraform init`.
 - The resource group is read with a `data` source. Terraform does not create it

@@ -62,7 +62,7 @@ them:
 
 - `storage_account_name` — the root passes `use_exact_name = true`, so the
   `random_id` suffix in the storage module is bypassed entirely.
-- `key_vault_name` — 3–24 alphanumeric characters, and a soft-deleted vault of
+- `key_vault_name` — 3–24 letters, digits and hyphens, and a soft-deleted vault of
   the same name blocks reuse for the retention period.
 - `function_app_name` — the Function App's own storage account is derived from
   it, so a long name can also produce an invalid storage account name.
@@ -99,20 +99,19 @@ That must be `true`.
 Both container apps put `template[0].container[0].image` in `ignore_changes`
 because the deploy pipeline owns the running tag. If someone removes those
 `ignore_changes` entries, each apply reverts the image to whatever
-`frontend_image_tag` / `api_image_tag` say in tfvars — usually `latest` as it
-was months ago.
+`frontend_image_tag` / `api_image_tag` say in tfvars (`latest` by default).
 
 Symptom: a deploy succeeds, then the next unrelated `terraform apply` silently
 downgrades production.
 
 ### Everyone is signed out after every deploy
 
-This was caused by two Terraform resources writing the same `nextauth-secret`
-vault entry: each apply found the other's value as the latest version and wrote
-its own back, rotating `NEXTAUTH_SECRET` and invalidating every session. The fix
-is the `removed` block at the end of `main.tf`, which drops the `auth` module's
-copy from state without deleting the vault secret. Do not re-add a second
-writer.
+Two Terraform resources writing the same `nextauth-secret` vault entry cause
+this: each apply finds the other's value as the latest version and writes its
+own back, rotating `NEXTAUTH_SECRET` and invalidating every session. The
+`removed` block at the end of `main.tf` drops the `auth` module's copy from
+state without deleting the vault secret, leaving `key_vault` as the single
+writer. Do not re-add a second one.
 
 ### The app registration has no identifier URI
 
@@ -172,9 +171,8 @@ the fix is in code, not in the portal.
 
 ### Replicas restart constantly, or return 500s while staying in rotation
 
-The API's probes were both pointed at a dependency-checking health endpoint,
-which produced thousands of unhealthy events and container starts. They now
-split: liveness hits `/api/v1/health/live` (no dependencies, answered on the
+The API's probes are split so that a slow database does not kill replicas:
+liveness hits `/api/v1/health/live` (no dependencies, answered on the
 event loop) and readiness hits `/api/v1/health/ready` (checks the database, 503
 when unreachable). Liveness recycles a process that cannot answer at all;
 readiness drains a replica whose database is briefly slow instead of killing it.

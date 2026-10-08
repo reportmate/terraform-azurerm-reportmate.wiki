@@ -24,15 +24,16 @@ How the module is put together and how traffic moves through what it deploys.
 | `storage` | always | Storage account and the `osquery-ingest` queue |
 | `monitoring` | always | Log Analytics workspace, Application Insights |
 | `identity` | always | User-assigned managed identity and its role assignments |
-| `key_vault` | always (contents gated by `enable_key_vault`) | Key Vault and its secrets |
+| `key_vault` | `enable_key_vault` (default true) | Key Vault, its role assignments and its secrets |
 | `auth` | always | Entra ID app registration, service principal, app roles; optional API registration |
 | `containers` | always | Container Apps environment, dashboard app, API app, optional ACR |
 | `maintenance` | always | Scheduled Container App Job for database cleanup |
 | `functions` | `enable_functions` | Flex Consumption Function App and its storage |
 | `networking` | `enable_custom_domain` and a non-empty `custom_domain_name` | Front Door profile, endpoint, origin, route, custom domain |
 
-The `key_vault` and `functions` modules are instantiated with `count`, so they
-are addressed as `module.key_vault[0]` and `module.functions[0]` in state.
+The `key_vault`, `functions` and `networking` modules are instantiated with
+`count`, so they are addressed as `module.key_vault[0]`, `module.functions[0]`
+and `module.networking[0]` in state.
 
 ## Request flow
 

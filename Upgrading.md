@@ -7,7 +7,7 @@ variable changes are more expensive than they look.
 
 | Component | Constraint | Declared in |
 |---|---|---|
-| Terraform | `>= 1.5` | `versions.tf` |
+| Terraform | `>= 1.5` declared; 1.7 or later needed for the `removed` block | `versions.tf`, `main.tf` |
 | `hashicorp/azurerm` | `~> 4.33` | `versions.tf`, and again in `modules/key_vault`, `modules/auth`, `modules/maintenance` |
 | `hashicorp/azuread` | `~> 2.0` at the root, `~> 2.47` in `modules/auth` | `versions.tf`, `modules/auth/main.tf` |
 | `hashicorp/random` | `~> 3.1` | `versions.tf`, `modules/key_vault`, `modules/auth` |
@@ -60,7 +60,7 @@ apply — sequence them yourself.
 | `db_max_connections` | Static Postgres parameter. Applying it restarts the server — do it in a maintenance window, not alongside an unrelated change |
 | `db_storage_mb` | Effectively inert after create; it is in `ignore_changes`. Storage can only grow, and auto-grow does the growing |
 | `db_sku_name` | Scales the server in place, with a brief outage |
-| `function_app_sku` | `Y1` to `FC1` is not an in-place SKU change. The module already renamed the plan to `<app>-flex-plan` so a fresh plan is created and the old one destroyed |
+| `function_app_sku` | The plan is named `<app>-flex-plan`. `Y1` to `FC1` is not an in-place SKU change, so a deployment that holds an older `<app>-plan` gets a fresh plan and the old one destroyed |
 | `storage_account_name` | Replaces the storage account, losing the ingest queue |
 | `key_vault_name` | Replaces the vault. Purge protection means the old name is unusable for the soft-delete retention period |
 | `container_environment_name` | Replaces the Container Apps environment and therefore both container apps |
@@ -75,8 +75,9 @@ getting it wrong fails the plan rather than the fleet.
 
 To scale the API out, raise `db_max_connections` first — in its own apply,
 accepting the server restart — and only then raise `api_max_replicas` or
-`api_db_pool_max`. Doing both in one apply means the precondition is evaluated
-against the new numbers before the server has been reconfigured.
+`api_db_pool_max`. The precondition compares variable values only, so a single
+apply that raises both passes it, while the API can scale out against the old
+ceiling before the server restart completes.
 
 Note that `api_db_pool_max` also sets the API's HTTP scale rule concurrency, so
 changing it moves the point at which a second replica spins up.
@@ -102,7 +103,7 @@ principal lists. Assign the roles in the same apply that flips the flag.
 2. `terraform plan` and read every replacement carefully. Anything touching the
    PostgreSQL server or database will fail on `prevent_destroy` rather than
    proceed — that is the intended behaviour, not a bug to work around.
-3. Expect the two identifier-URI `null_resource`s to always show as changing.
+3. Expect the identifier-URI `null_resource`s to always show as changing.
 4. If the existing deployment includes a Web PubSub service from an older
    module version, the plan destroys it together with its role assignment and
    the `webpubsub-connection-string` vault secret. The current module has no
