@@ -22,15 +22,6 @@ Either lower `api_db_pool_max` or `api_max_replicas`, or raise
 Postgres parameter and changing it restarts the server. `db_connection_reserve`
 is a `containers` module variable (default 15) and is not exposed at the root.
 
-### The Function App fails to create with the default SKU
-
-`function_app_sku` defaults to `"Y1"` at the root, but the `functions` module
-builds an `azurerm_function_app_flex_consumption`, which requires the Flex
-Consumption tier. `Y1` passes the module's own validation — it is in the allowed
-list — and is then rejected by Azure at create time.
-
-Set `function_app_sku = "FC1"`, which is what `terraform.tfvars.example` uses.
-
 ### `terraform init` fails asking for backend configuration
 
 `versions.tf` declares `backend "azurerm" {}` with no arguments. Supply them:
@@ -51,6 +42,10 @@ See [[State-and-Backends]].
 | `Auth providers must be one of: azure-ad, google, credentials.` | Unknown entry in `auth_providers` |
 | `log_daily_quota_gb must be -1 (uncapped) or at least 0.1 GB.` | A quota between 0 and 0.1 |
 | `SKU must be a valid App Service Plan tier` | `function_app_sku` not in the module's list |
+| `api_log_level must be CRITICAL, ERROR, WARNING, INFO or DEBUG.` | Any other `api_log_level` |
+| `frontdoor_origin_fqdn must be a bare host name, with no scheme, port or path.` | A URL or port in `frontdoor_origin_fqdn` |
+| `api_proxy_upstream must be an https:// URL.` | A non-HTTPS `api_proxy_upstream` |
+| `enable_database = false needs api_proxy_upstream, …` | The database is retired with nowhere for the API to proxy to |
 
 The `terraform.tfvars.example` file shows `environment = "staging"` in a
 commented block. That value does not pass validation.
@@ -72,7 +67,7 @@ them:
 
 ### Role assignment failures
 
-The `identity`, `containers` and `key_vault` modules all create
+The `identity`, `containers`, `key_vault` and `functions` modules all create
 `azurerm_role_assignment` resources. Contributor is not enough — the apply
 principal needs User Access Administrator or an equivalent role on the scope.
 For `function_app_external_secret_vault_ids`, that scope is a vault in someone
@@ -126,19 +121,6 @@ That provisioner uses `on_failure = continue`, so a transient "Insufficient
 privileges" during Entra replication is swallowed. It re-runs on every apply
 because of the `always_run = timestamp()` trigger, so the fix for an empty URI
 is usually just: apply again, from a host with a working `az` login.
-
-### The Function App cannot read Key Vault secrets
-
-The `functions` module grants access to the module's own vault with
-`azurerm_key_vault_access_policy`. That vault is created with
-`rbac_authorization_enabled = true`, and access policies are inert on an
-RBAC-authorized vault. If a function reads a secret and gets nothing, grant the
-Function App's identity **Key Vault Secrets User** on the vault instead, and
-declare that grant in Terraform rather than clicking it in — the apply will not
-recreate a manual grant, and nothing will tell you it is missing.
-
-The `external_secret_vault_ids` path already does it correctly, with an RBAC
-role assignment.
 
 ### A Key Vault reference resolves to an empty string
 
@@ -231,8 +213,18 @@ knowingly, and never in production.
 ## Getting diagnostics
 
 The repo ships `scripts/check.ps1` and `scripts/status.ps1` for health checks
-and component status. For anything below that, container logs go to the Log
-Analytics workspace the Container Apps environment is wired to.
+and component status. Both have mandatory parameters.
+
+```
+./scripts/check.ps1 -ResourceGroup rg-reportmate-prod -PostgresServer <server name> -ApiContainerApp reportmate-functions-api
+```
+
+```
+./scripts/status.ps1 -ResourceGroup rg-reportmate-prod -ApiBaseUrl https://<API FQDN> -PostgresServer <server name>
+```
+
+For anything below that, container logs go to the Log Analytics workspace the
+Container Apps environment is wired to.
 
 ```
 az containerapp logs show --name reportmate-functions-api --resource-group rg-reportmate-prod --follow

@@ -39,18 +39,18 @@ module provisions everything under that description except the agents.
 | [[Outputs]] | Every root output |
 | [[Submodules]] | Every submodule variable and output, and what the root module passes |
 | [[Resources]] | Every Azure and Entra object the module creates |
-| [[State-and-Backends]] | Backend wiring, what is in state, `prevent_destroy` |
+| [[State-and-Backends]] | Backend wiring, what is in state, what protects the database |
 | [[Upgrading]] | Provider constraints, image tags, and changes that force a rebuild |
 | [[Cost]] | Which variables actually drive spend, and what to turn down |
 | [[Troubleshooting]] | Failure modes visible in the module code, and the fix |
 
 ## Quick facts
 
-- `versions.tf` declares Terraform `>= 1.5`, `azurerm ~> 4.33`, `azuread ~> 2.0`;
+- `versions.tf` declares Terraform `>= 1.5`, `azurerm ~> 4.33`, `azuread ~> 2.0`, `azapi ~> 2.0`;
   the `removed` block in `main.tf` needs Terraform 1.7 or later.
 - The backend is declared as `backend "azurerm" {}` with no inline settings, so
   it must be supplied at `terraform init`.
 - The resource group is read with a `data` source. Terraform does not create it
   and will not delete it.
-- The PostgreSQL server and database carry `prevent_destroy`.
+- No resource carries `prevent_destroy`, so read every plan before applying it.
 - MIT licensed.

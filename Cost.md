@@ -9,7 +9,7 @@ for the numbers.
 
 In rough order of contribution for a default deployment:
 
-1. **The API container app.** 2 vCPU and 4 GiB per replica, with
+1. **The API container app.** 2 vCPU and 4 GiB per replica by default, with
    `api_min_replicas` running continuously and up to `api_max_replicas` under
    load. This is the largest single allocation in the module and it is billed
    whether or not the CPU is doing anything.
@@ -37,9 +37,9 @@ For a small fleet, the highest-yield change is lowering `api_max_replicas`.
 Raising `api_db_pool_max` reduces scale-out but raises the Postgres connection
 demand, and the precondition will tell you when the two no longer fit.
 
-The 2 vCPU / 4 GiB per-replica sizing is not exposed as a variable. If you are
-running a few hundred devices rather than a few thousand, that is the number to
-edit in `modules/containers/main.tf`, and it is the one that will save the most.
+If you are running a few hundred devices rather than a few thousand, set
+`api_cpu` and `api_memory` (defaults `2.0` and `4Gi`; memory in Gi must be twice
+the vCPU on the Consumption plan). This is the change that will save the most.
 
 ### Database
 
@@ -108,7 +108,7 @@ changes with the best cost-to-risk ratio, in order:
    it.
 4. `log_retention_days` down.
 5. `enable_custom_domain` left false.
-6. Edit the API container's CPU and memory in `modules/containers/main.tf`.
+6. `api_cpu` and `api_memory` down.
 
 Leave the daily quotas where they are. They are protection against a logging
 regression billing without limit, and lowering them below normal volume trades a

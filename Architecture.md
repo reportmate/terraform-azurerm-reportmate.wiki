@@ -7,33 +7,33 @@ How the module is put together and how traffic moves through what it deploys.
 | Path | Contents |
 |---|---|
 | `main.tf` | Root module. Wires the ten submodules together and passes values between them |
-| `variables.tf` | 79 root input variables |
+| `variables.tf` | 99 root input variables |
 | `outputs.tf` | 6 root outputs |
 | `versions.tf` | Terraform and provider constraints, backend declaration, provider blocks |
 | `modules/` | The submodules, listed below |
 | `schemas/` | Database schema and migration SQL, plus PowerShell and Python migration runners |
 | `scripts/` | Health-check and status scripts (`check.ps1`, `status.ps1`), maintenance-job deploy scripts, database and secret helpers |
-| `pipelines/` | A README describing the deploy pipeline stages. The pipeline YAML files it names are not in the repo; you supply your own |
+| `pipelines/` | Sample Azure DevOps deploy and plan pipelines, with a README |
 | `terraform.tfvars.example`, `backend.tf.example` | Templates for the two gitignored config files |
 
 ## Submodules
 
 | Module | Conditional on | What it owns |
 |---|---|---|
-| `database` | always | PostgreSQL Flexible Server, database, firewall rules, `max_connections` |
+| `database` | `enable_database` (default true) | PostgreSQL Flexible Server, database, firewall rules, `max_connections` |
 | `storage` | always | Storage account and the `osquery-ingest` queue |
 | `monitoring` | always | Log Analytics workspace, Application Insights |
 | `identity` | always | User-assigned managed identity and its role assignments |
 | `key_vault` | `enable_key_vault` (default true) | Key Vault, its role assignments and its secrets |
 | `auth` | always | Entra ID app registration, service principal, app roles; optional API registration |
-| `containers` | always | Container Apps environment, dashboard app, API app, optional ACR |
-| `maintenance` | always | Scheduled Container App Job for database cleanup |
+| `containers` | always; the dashboard app also depends on `deploy_frontend` (default true) | Container Apps environment, dashboard app, API app, optional ACR |
+| `maintenance` | `enable_database` (default true) | Scheduled Container App Job for database cleanup |
 | `functions` | `enable_functions` | Flex Consumption Function App and its storage |
 | `networking` | `enable_custom_domain` and a non-empty `custom_domain_name` | Front Door profile, endpoint, origin, route, custom domain |
 
-The `key_vault`, `functions` and `networking` modules are instantiated with
-`count`, so they are addressed as `module.key_vault[0]`, `module.functions[0]`
-and `module.networking[0]` in state.
+Five modules use `count`, so they are addressed as `module.database[0]`,
+`module.maintenance[0]`, `module.key_vault[0]`, `module.functions[0]` and
+`module.networking[0]` in state.
 
 ## Request flow
 
@@ -71,7 +71,7 @@ pulls and, on the dashboard, for Key Vault secret references.
 |---|---|---|
 | Container app name | `frontend_container_name` | `api_container_name` |
 | Port | 3000 | 8000 |
-| CPU / memory | 0.5 / 1Gi (hardcoded) | 2.0 / 4Gi (hardcoded) |
+| CPU / memory | 0.5 / 1Gi (hardcoded) | `api_cpu` / `api_memory` (default 2.0 / 4Gi); 0.25 / 0.5Gi in proxy mode |
 | Replicas | 1–5 (hardcoded) | `api_min_replicas`–`api_max_replicas` |
 | Ingress | external | external (required) |
 | Probes | startup, liveness, readiness on `/` | liveness `/api/v1/health/live`, readiness `/api/v1/health/ready` |
@@ -139,6 +139,11 @@ API (`api_container_name`):
 | `ENABLE_OIDC_AUTH` | `enable_oidc_api` |
 | `OIDC_ISSUERS`, `OIDC_AUDIENCE` | From the `auth` module; the audience is empty when OIDC is off |
 | `DB_POOL_MAX`, `DB_POOL_MIN` | `api_db_pool_max`, `api_db_pool_min` |
+| `LOG_LEVEL` | `api_log_level`; set only when it is non-null |
+
+When `api_proxy_upstream` is set the API app runs in proxy mode: its command is
+`caddy reverse-proxy --from :8000 --to <api_proxy_upstream> --change-host-header`.
+See [[Upgrading]].
 
 The API's CORS block allows `https://<frontend_container_name>.<environment
 default domain>` and, when the custom domain is enabled,
@@ -175,8 +180,21 @@ else. These are load-bearing; removing them causes churn on every apply.
 | Both container apps | `template[0].container[0].image` | The deploy pipeline, which pushes immutable tags with `az containerapp update` |
 | Both container apps | `container_app_environment_id` | Azure's API cache returns inconsistent resource-group casing |
 | PostgreSQL server | `storage_mb`, `zone` | Auto-grow moves storage without Terraform; a plan would otherwise try to shrink it |
-| Maintenance job | `secret`, `tags` | Azure generates the registry credential secret when the registry is attached |
+| Maintenance job | `container_app_environment_id`, `tags` | Casing differences; the job was created without tags |
 | Both Entra applications | `identifier_uris` | A `null_resource` running `az ad app update`, so there is a single writer |
+
+## Managed identity
+
+The module creates one user-assigned identity, named by
+`managed_identity_name`. To bring your own, set `existing_managed_identity_id`
+to its resource ID: the container apps and the maintenance job run as it, the
+module grants it the same roles, and no identity is created unless
+`create_managed_identity = true`. The identity running Terraform needs Managed
+Identity Operator on it.
+
+The Function App has its own system-assigned identity unless
+`function_app_use_managed_identity = true`, which runs it as the shared
+identity instead.
 
 ## Authentication
 

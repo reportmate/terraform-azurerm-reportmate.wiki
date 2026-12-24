@@ -9,10 +9,11 @@ see [[Outputs]].
 
 The "Root module sets it to" column shows the expression `main.tf` passes, and
 "not set (default)" means the root module leaves the submodule default in
-place. `key_vault` and `functions` are called with `count`, so their outputs
-are addressed as `module.key_vault[0].<output>` and
-`module.functions[0].<output>`; `networking` is also counted and exists only
-when `enable_custom_domain` is true and `custom_domain_name` is non-empty.
+place. Five modules use `count`: `database`, `maintenance`, `key_vault`,
+`functions` and `networking`, so their outputs are addressed as
+`module.<name>[0].<output>`. `database` and `maintenance` exist when
+`enable_database` is true, and `networking` only when `enable_custom_domain` is
+true and `custom_domain_name` is non-empty.
 Descriptions follow the ones written in the module files; where a description and
 the code disagree, the code is described under
 [Where descriptions and code differ](#where-descriptions-and-code-differ).
@@ -51,6 +52,7 @@ Called from the root module as `module.auth`.
 | `oidc_reader_principal_ids` | `list(string)` | `[]` | `var.oidc_reader_principal_ids` | Entra object IDs (users, groups, or service principals) granted the ReportMate.Read API role. |
 | `oidc_ingest_principal_ids` | `list(string)` | `[]` | `var.oidc_ingest_principal_ids` | Entra object IDs granted the ReportMate.Ingest API role (telemetry submission — e.g. a device/service principal). |
 | `oidc_admin_principal_ids` | `list(string)` | `[]` | `var.oidc_admin_principal_ids` | Entra object IDs granted the ReportMate.Admin API role (full access). |
+| `secret_rotation_version` | `string` | `initial` | `var.auth_secret_rotation_version` | Change this version to replace the application's client credential |
 
 ### Outputs
 
@@ -96,7 +98,7 @@ Called from the root module as `module.containers`.
 | `managed_identity_id` | `string` | required | `module.identity.managed_identity_id` | ID of the managed identity |
 | `managed_identity_principal_id` | `string` | required | `module.identity.managed_identity_principal_id` | Principal ID of the managed identity for role assignments |
 | `managed_identity_client_id` | `string` | required | `module.identity.managed_identity_client_id` | Client ID of the managed identity for Azure SDK authentication |
-| `database_url` | `string (sensitive)` | required | `postgresql://${var.db_username}:${urlencode(var.db_password)}@${module.database.postgres_fqdn}:5432/${var.db_name}?sslmode=require` | Database connection URL |
+| `database_url` | `string (sensitive)` | required | `postgresql://${var.db_username}:${urlencode(var.db_password)}@${local.postgres_fqdn}:5432/${var.db_name}?sslmode=require` | Database connection URL |
 | `app_insights_connection_string` | `string (sensitive)` | required | `module.monitoring.app_insights_connection_string` | Application Insights connection string |
 | `log_analytics_workspace_id` | `string` | required | `module.monitoring.log_analytics_id` | Log Analytics workspace ID |
 | `key_vault_uri` | `string` | `null` | `var.enable_key_vault ? module.key_vault[0].key_vault_uri : null` | Key Vault URI for secret references |
@@ -109,7 +111,7 @@ Called from the root module as `module.containers`.
 | `tags` | `map(string)` | `{}` | `var.tags` | Tags to apply to resources |
 | `frontend_image_tag` | `string` | `latest` | `var.frontend_image_tag` | Frontend container image tag to deploy |
 | `api_image_tag` | `string` | `latest` | `var.api_image_tag` | API container image tag to deploy |
-| `database_host` | `string` | required | `module.database.postgres_fqdn` | Database hostname |
+| `database_host` | `string` | required | `local.postgres_fqdn` | Database hostname |
 | `database_name` | `string` | required | `var.db_name` | Database name |
 | `database_username` | `string` | required | `var.db_username` | Database username |
 | `database_password` | `string (sensitive)` | required | `var.db_password` | Database password |
@@ -132,6 +134,12 @@ Called from the root module as `module.containers`.
 | `api_max_replicas` | `number` | `5` | `var.api_max_replicas` | Max API container replicas. Bounds total pool demand together with api_db_pool_max. |
 | `db_max_connections` | `number` | `50` | `var.db_max_connections` | Postgres max_connections on the ReportMate server. Used to bound total pool demand. |
 | `db_connection_reserve` | `number` | `15` | not set (default) | Connections held back from the API pools for superuser, autovacuum, migrations, and ad-hoc admin access. |
+| `acr_admin_enabled` | `bool` | `false` | `var.acr_admin_enabled` | Turn on the shared admin account of a registry created by this module |
+| `deploy_frontend` | `bool` | `true` | `var.deploy_frontend` | Create the web dashboard container app |
+| `api_cpu` | `number` | `2.0` | `var.api_cpu` | vCPU for each API container. Ignored in proxy mode. |
+| `api_memory` | `string` | `4Gi` | `var.api_memory` | Memory for each API container. Ignored in proxy mode. |
+| `api_log_level` | `string` | `null` | `var.api_log_level` | LOG_LEVEL for the API. Null leaves it unset. |
+| `api_proxy_upstream` | `string` | `""` | `var.api_proxy_upstream` | When set, the API container runs as a reverse proxy to this URL. |
 
 ### Outputs
 
@@ -147,12 +155,10 @@ Called from the root module as `module.containers`.
 | `api_url` | `https://${azurerm_container_app.api_functions.ingress[0].fqdn}` | API Functions Container App URL |
 | `api_container_app_id` | `azurerm_container_app.api_functions.id` | ID of the API Functions Container App |
 | `acr_login_server` | `var.use_custom_registry ? azurerm_container_registry.acr[0].login_server : var.existing_registry_server` | ACR login server URL |
-| `acr_admin_username` | `var.use_custom_registry ? azurerm_container_registry.acr[0].admin_username : ""` | ACR admin username (sensitive) |
-| `acr_admin_password` | `var.use_custom_registry ? azurerm_container_registry.acr[0].admin_password : ""` | ACR admin password (sensitive) |
 
 ## database
 
-Called from the root module as `module.database`.
+Called from the root module as `module.database[0]` when `enable_database` is true. `local.postgres_fqdn` is its `postgres_fqdn`, or empty when the database is retired.
 
 ### Variables
 
@@ -202,7 +208,13 @@ Called from the root module as `module.functions`.
 | `key_vault_id` | `string` | `null` | `var.enable_key_vault ? module.key_vault[0].key_vault_id : null` | Optional Key Vault ID for secrets access |
 | `additional_app_settings` | `map(string)` | `{}` | `var.function_app_additional_settings` | Additional application settings for the Function App |
 | `tags` | `map(string)` | `{}` | `var.tags` | Tags to apply to all resources |
-| `external_secret_vault_ids` | `list(string)` | `[]` | `var.function_app_external_secret_vault_ids` | Resource IDs of RBAC-enabled Key Vaults, owned outside this deployment, whose secrets this Function App's identity may read. `key_vault_id` above grants against the vault this stack creates, and does it with an access policy. A vault someone else owns is typically RBAC-enabled, on which access policies are inert, so it needs a Key Vault Secrets User role assignment instead -- this is that. Pass full resource IDs; the caller is the only one that knows them. The apply principal needs rights to create role assignments at the target scope, which for a vault in another resource group is not implied by owning this one. |
+| `external_secret_vault_ids` | `list(string)` | `[]` | `var.function_app_external_secret_vault_ids` | Resource IDs of RBAC-enabled Key Vaults, owned outside this deployment, whose secrets this Function App's identity may read. `key_vault_id` above grants against the vault this stack creates. A vault someone else owns is typically RBAC-enabled, on which access policies are inert, so it needs a Key Vault Secrets User role assignment instead -- this is that. Pass full resource IDs; the caller is the only one that knows them. The apply principal needs rights to create role assignments at the target scope, which for a vault in another resource group is not implied by owning this one. |
+| `http2_enabled` | `bool` | `false` | `var.function_app_http2_enabled` | Allow clients to negotiate HTTP/2 with the Function App frontend. |
+| `cors_allowed_origins` | `list(string)` | `["*"]` | `var.function_app_cors_allowed_origins` | Browser origins allowed by the Function App. An empty list disables cross-origin browser access. |
+| `webdeploy_basic_authentication_enabled` | `bool` | `true` | `var.function_app_webdeploy_basic_authentication_enabled` | Allow Basic authentication for Function App SCM publishing. |
+| `storage_data_owners_group_object_id` | `string` | `null` | `var.devops_resource_infrasec_group_object_id` | Group granted Storage Blob Data Contributor and Owner on the Function App's storage account. |
+| `user_assigned_identity` | `object({id = string, client_id = string, principal_id = string})` | `null` | the `module.identity` outputs when `var.function_app_use_managed_identity`, else `null` | User-assigned identity to run as in place of a system-assigned one. |
+| `storage_sas_expiration_period` | `string` | `null` | `var.storage_sas_expiration_period` | SAS validity period. Null leaves the policy unconfigured. |
 
 ### Outputs
 
@@ -211,7 +223,7 @@ Called from the root module as `module.functions`.
 | `function_app_id` | `azurerm_function_app_flex_consumption.main.id` | ID of the Azure Functions App |
 | `function_app_name` | `azurerm_function_app_flex_consumption.main.name` | Name of the Azure Functions App |
 | `function_app_default_hostname` | `azurerm_function_app_flex_consumption.main.default_hostname` | Default hostname of the Functions App |
-| `function_app_identity_principal_id` | `azurerm_function_app_flex_consumption.main.identity[0].principal_id` | Principal ID of the Functions App managed identity |
+| `function_app_identity_principal_id` | `local.identity_principal_id` (the user-assigned identity when one is supplied, else the system-assigned one) | Principal ID of the Functions App managed identity |
 | `function_app_identity_tenant_id` | `azurerm_function_app_flex_consumption.main.identity[0].tenant_id` | Tenant ID of the Functions App managed identity |
 | `storage_account_name` | `azurerm_storage_account.functions.name` | Name of the storage account used by Functions App |
 | `storage_account_primary_key` | `azurerm_storage_account.functions.primary_access_key` | Primary access key for Functions storage account (sensitive) |
@@ -232,15 +244,17 @@ Called from the root module as `module.identity`.
 | `storage_account_id` | `string` | required | `module.storage.storage_account_id` | ID of the storage account |
 | `app_insights_id` | `string` | required | `module.monitoring.app_insights_id` | ID of the Application Insights instance |
 | `tags` | `map(string)` | `{}` | `var.tags` | Tags to apply to resources |
+| `existing_managed_identity_id` | `string` | `null` | `var.existing_managed_identity_id` | Resource ID of an existing user-assigned identity to use instead of the one this module creates |
+| `create_managed_identity` | `bool` | `true` | `coalesce(var.create_managed_identity, var.existing_managed_identity_id == null)` | Whether to create the module's own managed identity |
 
 ### Outputs
 
 | Name | Value | Description |
 |---|---|---|
-| `managed_identity_id` | `azurerm_user_assigned_identity.main.id` | ID of the managed identity |
-| `managed_identity_client_id` | `azurerm_user_assigned_identity.main.client_id` | Client ID of the managed identity |
-| `managed_identity_principal_id` | `azurerm_user_assigned_identity.main.principal_id` | Principal ID of the managed identity |
-| `managed_identity_name` | `azurerm_user_assigned_identity.main.name` | Name of the managed identity |
+| `managed_identity_id` | `local.identity.id` | ID of the identity the services run as, existing or created |
+| `managed_identity_client_id` | `local.identity.client_id` | Client ID of the identity the services run as, existing or created |
+| `managed_identity_principal_id` | `local.identity.principal_id` | Principal ID of the identity the services run as, existing or created |
+| `managed_identity_name` | `local.identity.name` | Name of the identity the services run as, existing or created |
 
 ## key_vault
 
@@ -286,6 +300,9 @@ Called from the root module as `module.key_vault`.
 | `ssh_password` | `string (sensitive)` | `""` | not set (default) | SSH password for remote access |
 | `api_internal_secret` | `string (sensitive)` | `""` | `var.api_internal_secret` | Shared secret for internal container-to-container API authentication (frontend to API) |
 | `kiosk_tokens` | `string (sensitive)` | `""` | `var.kiosk_tokens` | Comma-separated kiosk viewer tokens for read-only display sessions |
+| `enable_devops_group_key_vault_admin` | `bool` | `true` | `var.enable_devops_group_key_vault_admin` | Grant the DevOps group Key Vault Administrator on the vault |
+| `key_vault_access_group_object_id` | `string` | `null` | `var.key_vault_access_group_object_id` | Group granted Key Vault Secrets Officer on the vault |
+| `enable_managed_identity_access` | `bool` | `false` | `true` | Create a vault secrets reader grant for the supplied managed identity |
 
 ### Outputs
 
@@ -308,7 +325,7 @@ Called from the root module as `module.key_vault`.
 
 ## maintenance
 
-Called from the root module as `module.maintenance`.
+Called from the root module as `module.maintenance[0]` when `enable_database` is true.
 
 ### Variables
 
@@ -319,14 +336,13 @@ Called from the root module as `module.maintenance`.
 | `location` | `string` | required | `data.azurerm_resource_group.rg.location` | Azure region for resources |
 | `container_app_environment_id` | `string` | required | `module.containers.container_app_environment_id` | ID of the Container App Environment |
 | `acr_login_server` | `string` | required | `module.containers.acr_login_server` | ACR login server URL |
-| `acr_admin_username` | `string` | required | `module.containers.acr_admin_username` | ACR admin username |
-| `acr_admin_password` | `string (sensitive)` | required | `module.containers.acr_admin_password` | ACR admin password **Declared but not referenced by any resource in this module.** |
-| `db_host` | `string` | required | `module.database.postgres_fqdn` | PostgreSQL database host |
-| `db_name` | `string` | `reportmate` | not set (default) | PostgreSQL database name |
-| `db_user` | `string` | `reportmate` | not set (default) | PostgreSQL database user |
+| `managed_identity_id` | `string` | required | `module.identity.managed_identity_id` | User-assigned managed identity with permission to pull registry images |
+| `db_host` | `string` | required | `local.postgres_fqdn` | PostgreSQL database host |
+| `db_name` | `string` | required | `var.db_name` | PostgreSQL database name |
+| `db_user` | `string` | required | `var.db_username` | PostgreSQL database user |
 | `db_password` | `string (sensitive)` | required | `var.db_password` | PostgreSQL database password |
-| `event_retention_days` | `number` | `30` | `30` | Number of days to retain events |
-| `schedule_cron` | `string` | `0 2 * * *` | `0 2 * * *` | Cron expression for maintenance schedule (default: 2 AM UTC daily) |
+| `event_retention_days` | `number` | `30` | `var.event_retention_days` | Number of days to retain events |
+| `schedule_cron` | `string` | `0 2 * * *` | `var.maintenance_schedule_cron` | Cron expression for maintenance schedule (default: 2 AM UTC daily) |
 | `job_name` | `string` | `reportmate-db-maintenance` | not set (default) | Name of the database maintenance container app job. |
 
 ### Outputs
@@ -381,11 +397,12 @@ Called from the root module as `module.networking`.
 | `custom_domain_name` | `string` | required | `var.custom_domain_name` | Custom domain name for the application |
 | `enable_custom_domain` | `bool` | `true` | not set (default) | Enable custom domain with SSL certificate **Declared but not referenced by any resource in this module.** |
 | `environment` | `string` | `prod` | `var.environment` | Environment name **Declared but not referenced by any resource in this module.** |
-| `frontend_fqdn` | `string` | required | `module.containers.frontend_fqdn` | FQDN of the frontend container app |
+| `frontend_fqdn` | `string` | required | `var.frontdoor_origin_fqdn` if set, else `module.containers.frontend_fqdn` | FQDN of the frontend container app |
 | `api_app_hostname` | `string` | required | `module.containers.api_fqdn` | Hostname of the Container App API **Declared but not referenced by any resource in this module.** |
 | `tags` | `map(string)` | `{}` | `var.tags` | Tags to apply to resources |
 | `enable_auto_sso` | `bool` | `true` | not set (default) | Enable automatic SSO redirect for unauthenticated users **Declared but not referenced by any resource in this module.** |
 | `endpoint_name` | `string` | `reportmate-endpoint` | not set (default) | Name of the Front Door endpoint. |
+| `origin_certificate_check` | `bool` | `false` | `var.frontdoor_origin_fqdn != ""` | Verify the origin certificate matches its host name. |
 
 ### Outputs
 
@@ -411,6 +428,7 @@ Called from the root module as `module.storage`.
 | `storage_replication` | `string` | `LRS` | `var.storage_replication` | Storage account replication type |
 | `use_exact_name` | `bool` | `false` | `true` | Use exact storage account name without suffix (for existing accounts) |
 | `tags` | `map(string)` | `{}` | `var.tags` | Tags to apply to resources |
+| `storage_sas_expiration_period` | `string` | `null` | `var.storage_sas_expiration_period` | SAS validity period. Null leaves the policy unconfigured. |
 
 ### Outputs
 
@@ -439,18 +457,10 @@ Called from the root module as `module.storage`.
   The dashboard container gets `ALLOWED_DOMAINS` from the root `allowed_domains`
   string, `AUTH_PROVIDERS` and `DEFAULT_AUTH_PROVIDER` are fixed to `azure-ad`,
   and `REQUIRE_EMAIL_VERIFICATION` is fixed to `false` in the containers module.
-- `maintenance.db_name` and `maintenance.db_user` are not passed by the root, so
-  the job always connects as `reportmate` to `reportmate`. `job_name` is the
-  name of the container inside the job; the job resource itself is named
-  `<resource_prefix>-db-maintenance`. `acr_admin_password` is accepted but
-  unused.
+- `maintenance.job_name` is the name of the container inside the job; the job
+  resource itself is named `<resource_prefix>-db-maintenance`.
 - `functions.sku_name` lists `Y1`, `B1`, `S1` and `P1V2` as options, but the
-  module always builds a Flex Consumption app, which needs `FC1`. The root
-  default `function_app_sku = "Y1"` fails at create time; see
-  [[Troubleshooting]].
-- `functions.key_vault_id` grants access with an access policy, which an
-  RBAC-authorised vault (the one `key_vault` creates) ignores. See
-  [[Troubleshooting]].
+  module always builds a Flex Consumption app, which needs `FC1`, the default.
 - `networking.enable_auto_sso`, `networking.enable_custom_domain`,
   `networking.api_app_hostname`, `networking.location` and
   `networking.environment` are accepted but unused. The Front Door origin is

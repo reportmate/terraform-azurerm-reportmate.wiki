@@ -13,6 +13,7 @@ variable changes are more expensive than they look.
 | `hashicorp/random` | `~> 3.1` | `versions.tf`, `modules/key_vault`, `modules/auth` |
 | `hashicorp/null` | `~> 3.1` | `versions.tf` |
 | `hashicorp/time` | `~> 0.9` | `modules/auth/main.tf` |
+| `Azure/azapi` | `~> 2.0` | `versions.tf`, and without a constraint in `modules/functions` |
 
 The effective `azuread` constraint is the intersection, so `~> 2.47`. The
 `~>` on a two-part version means minor upgrades within 4.x and 2.x are
@@ -54,9 +55,10 @@ apply — sequence them yourself.
 
 | Change | Consequence |
 |---|---|
-| `db_geo_redundant_backup` | Create-time only on PostgreSQL Flexible Server. Changing it is a rebuild, which `prevent_destroy` blocks |
-| `postgres_server_name` | Renames the server, i.e. replaces it. Blocked by `prevent_destroy` |
-| `db_name` | Replaces the database. Blocked by `prevent_destroy` |
+| `db_geo_redundant_backup` | Create-time only on PostgreSQL Flexible Server. Changing it is a rebuild, which destroys the data if applied |
+| `postgres_server_name` | Renames the server, i.e. replaces it, which destroys the data if applied |
+| `db_name` | Replaces the database, which destroys the data if applied |
+| `enable_database` to false | Destroys the PostgreSQL server, its data and the maintenance job |
 | `db_max_connections` | Static Postgres parameter. Applying it restarts the server — do it in a maintenance window, not alongside an unrelated change |
 | `db_storage_mb` | Effectively inert after create; it is in `ignore_changes`. Storage can only grow, and auto-grow does the growing |
 | `db_sku_name` | Scales the server in place, with a brief outage |
@@ -101,8 +103,8 @@ principal lists. Assign the roles in the same apply that flips the flag.
 
 1. `terraform init -upgrade` with your backend config.
 2. `terraform plan` and read every replacement carefully. Anything touching the
-   PostgreSQL server or database will fail on `prevent_destroy` rather than
-   proceed — that is the intended behaviour, not a bug to work around.
+   PostgreSQL server or database destroys data if applied; nothing in the
+   module blocks it.
 3. Expect the identifier-URI `null_resource`s to always show as changing.
 4. If the existing deployment includes a Web PubSub service from an older
    module version, the plan destroys it together with its role assignment and
@@ -111,3 +113,25 @@ principal lists. Assign the roles in the same apply that flips the flag.
 5. Apply, then confirm the running image tags did not move. If they did, the
    `ignore_changes` blocks were removed and the apply rolled the running image
    back to the tfvars value.
+
+## Moving the deployment elsewhere
+
+Four variables let the public names keep working while the deployment moves to
+another host.
+
+| Variable | Effect |
+|---|---|
+| `frontdoor_origin_fqdn` | Points the Front Door origin at another host instead of the dashboard container app, with the certificate name check on |
+| `deploy_frontend = false` | Removes the dashboard container app. With a custom domain, set `frontdoor_origin_fqdn` too |
+| `api_proxy_upstream` | Turns the API container app into a Caddy reverse proxy to that `https://` URL, so clients using its hostname keep working |
+| `enable_database = false` | Destroys the PostgreSQL server, its data and the maintenance job. Requires `api_proxy_upstream` |
+
+Copy the data off the server before setting `enable_database = false`.
+
+Keep `enable_custom_domain` on when `deploy_frontend` is false: without it the
+Entra ID redirect and homepage URLs are built from a dashboard that no longer
+exists.
+
+Proxy mode sets the container command but not the image, because Terraform
+ignores image changes on an existing app. Set the API app to a Caddy image with
+`az containerapp update`; the sample deploy pipeline does not do this.

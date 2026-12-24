@@ -8,10 +8,14 @@ The resource group itself is **not** in this list: `main.tf` reads it with
 
 ## Database — `modules/database`
 
+Created when `enable_database` is true (the default). No resource here carries
+`prevent_destroy`, so a plan that replaces or destroys the server or database
+goes ahead if applied.
+
 | Type | Name | Purpose |
 |---|---|---|
-| `azurerm_postgresql_flexible_server` | `pg` | PostgreSQL 16 server holding all fleet data. Public network access enabled, auto-grow enabled, password auth enabled. Carries `prevent_destroy` |
-| `azurerm_postgresql_flexible_server_database` | `db` | The ReportMate database, `en_US.utf8` / `utf8`. Carries `prevent_destroy` |
+| `azurerm_postgresql_flexible_server` | `pg` | PostgreSQL 16 server holding all fleet data. Public network access enabled, auto-grow enabled, password auth enabled |
+| `azurerm_postgresql_flexible_server_database` | `db` | The ReportMate database, `en_US.utf8` / `utf8` |
 | `azurerm_postgresql_flexible_server_configuration` | `max_connections` | Sets the server connection ceiling. Static parameter — a change restarts the server |
 | `azurerm_postgresql_flexible_server_firewall_rule` | `azure_services` | The `allow_azure` rule (0.0.0.0–0.0.0.0) that lets Azure-hosted services, including the container apps, connect |
 | `azurerm_postgresql_flexible_server_firewall_rule` | `allowed_ips` | One rule per entry in `allowed_ips`, excluding the catch-all. Each rule covers a single address: the module keeps only the part before `/` as both start and end |
@@ -32,7 +36,7 @@ non-empty.
 | `azurerm_cdn_frontdoor_profile` | `main` | Front Door Standard profile |
 | `azurerm_cdn_frontdoor_endpoint` | `main` | The public endpoint |
 | `azurerm_cdn_frontdoor_origin_group` | `main` | Single origin group, health probe `GET /` over HTTPS every 60s |
-| `azurerm_cdn_frontdoor_origin` | `main` | Points at the dashboard container app's FQDN. Certificate name check disabled, which Container Apps requires |
+| `azurerm_cdn_frontdoor_origin` | `main` | Points at the dashboard container app, or `frontdoor_origin_fqdn` when set (certificate name check on only then) |
 | `azurerm_cdn_frontdoor_route` | `main` | Matches `/*`, HTTPS-only forwarding, HTTP-to-HTTPS redirect, linked to the custom domain and the default domain |
 | `azurerm_cdn_frontdoor_rule_set` | `main` | `HeaderForwardingRules`. Currently empty — the header rule was removed because Front Door will not let you modify `X-Forwarded-Host` or `X-Forwarded-Proto` |
 | `azurerm_cdn_frontdoor_custom_domain` | `main` | The custom hostname with a managed TLS certificate. `dns_zone_id` is null, so DNS records are yours to create |
@@ -50,9 +54,9 @@ isolation.
 | Type | Name | Purpose |
 |---|---|---|
 | `azurerm_container_app_environment` | `main` | The Container Apps environment, wired to the Log Analytics workspace |
-| `azurerm_container_app` | `frontend_prod_main` | The Next.js dashboard. Port 3000, 0.5 vCPU / 1Gi, 1–5 replicas, external ingress, startup/liveness/readiness probes on `/`. Created when `deploy_prod` is true or `environment` is `prod`/`both` |
-| `azurerm_container_app` | `api_functions` | The FastAPI backend. Port 8000, 2 vCPU / 4Gi, `api_min_replicas`–`api_max_replicas`, external ingress with CORS, liveness on `/api/v1/health/live` and readiness on `/api/v1/health/ready`, and a named HTTP concurrency scale rule |
-| `azurerm_container_registry` | `acr` | Basic-tier ACR with admin enabled. Created only when `use_custom_registry` is true. Admin is on because the maintenance job authenticates with it |
+| `azurerm_container_app` | `frontend_prod_main` | The Next.js dashboard. Port 3000, 0.5 vCPU / 1Gi, 1–5 replicas, external ingress, startup/liveness/readiness probes on `/`. Created when `deploy_prod` is true or `environment` is `prod`/`both`; `deploy_frontend = false` removes it regardless |
+| `azurerm_container_app` | `api_functions` | The FastAPI backend. Port 8000, `api_cpu` / `api_memory` (default 2 vCPU / 4Gi), `api_min_replicas`–`api_max_replicas`, external ingress with CORS, liveness on `/api/v1/health/live` and readiness on `/api/v1/health/ready`, and a named HTTP concurrency scale rule |
+| `azurerm_container_registry` | `acr` | Basic-tier ACR. Created only when `use_custom_registry` is true. The admin account is off unless `acr_admin_enabled`; all pulls use the managed identity |
 | `azurerm_role_assignment` | `container_acr_pull` | AcrPull for the managed identity on the ACR |
 | `azurerm_role_assignment` | `container_acr_push` | AcrPush for the managed identity on the ACR |
 | `random_id` | `container_suffix` | Unused suffix generator |
@@ -65,13 +69,15 @@ declares two Key Vault reference secrets resolved through the managed identity.
 
 ## Scheduled maintenance — `modules/maintenance`
 
+Created when `enable_database` is true.
+
 | Type | Name | Purpose |
 |---|---|---|
-| `azurerm_container_app_job` | `maintenance` | Cron-triggered database cleanup, default `0 2 * * *` UTC. 0.25 vCPU / 0.5Gi, 30-minute replica timeout, one retry. Runs `<registry>/reportmate-maintenance:latest` with `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS` and `EVENT_RETENTION_DAYS` set |
+| `azurerm_container_app_job` | `maintenance` | Cron-triggered database cleanup, `maintenance_schedule_cron` (default `0 2 * * *` UTC). 0.25 vCPU / 0.5Gi, 30-minute replica timeout, one retry. Runs `<registry>/reportmate-maintenance:latest` with `DB_HOST`, `DB_NAME`, `DB_USER`, `DB_PASS` and `EVENT_RETENTION_DAYS` set |
 
-The job's registry credential secret is generated by Azure when the registry is
-attached, so the module references it by its generated name and puts `secret` in
-`ignore_changes`.
+The job pulls its image with the managed identity and holds the database
+password in a `db-password` secret. The image must exist in the configured
+registry; see [[Getting-Started]].
 
 ## Storage — `modules/storage` and `modules/functions`
 
@@ -92,15 +98,17 @@ Created only when `enable_functions` is true.
 | Type | Name | Purpose |
 |---|---|---|
 | `azurerm_service_plan` | `functions` | Linux plan named `<function app>-flex-plan` |
-| `azurerm_function_app_flex_consumption` | `main` | Python 3.11 Flex Consumption function app, 512 MB instances, max 40 instances, HTTPS only, system-assigned identity. Hosts scheduled alerting and the usage archive |
-| `azurerm_key_vault_access_policy` | `functions` | Get/List secret permissions on the vault this stack creates |
-| `azurerm_role_assignment` | `functions_external_secrets` | Key Vault Secrets User on each vault in `function_app_external_secret_vault_ids`. RBAC rather than an access policy, because RBAC-enabled vaults ignore access policies |
+| `azurerm_function_app_flex_consumption` | `main` | Python 3.11 Flex Consumption function app, 512 MB instances, max 40 instances, HTTPS only, system-assigned identity, or the shared user-assigned identity when `function_app_use_managed_identity` is true. Hosts scheduled alerting and the usage archive |
+| `azurerm_role_assignment` | `functions_secrets` | Key Vault Secrets User on the vault this stack creates |
+| `azurerm_role_assignment` | `storage_blob_data_contributor`, `storage_blob_data_owner` | Storage Blob Data Contributor and Owner on the Function App's storage account for `devops_resource_infrasec_group_object_id` |
+| `azapi_update_resource` | `key_vault_reference_identity` | Makes Key Vault references resolve through the user-assigned identity. Only with `function_app_use_managed_identity` |
+| `azurerm_role_assignment` | `functions_external_secrets` | Key Vault Secrets User on each vault in `function_app_external_secret_vault_ids`. RBAC, because RBAC-enabled vaults ignore access policies |
 
 ## Identity and access — `modules/identity`
 
 | Type | Name | Purpose |
 |---|---|---|
-| `azurerm_user_assigned_identity` | `main` | The identity both container apps run as |
+| `azurerm_user_assigned_identity` | `main` | The identity the container apps and maintenance job run as. Not created when `existing_managed_identity_id` supplies one, unless `create_managed_identity` is true |
 | `azurerm_role_assignment` | `storage_blob_contributor` | Storage Blob Data Contributor on the storage account |
 | `azurerm_role_assignment` | `storage_queue_contributor` | Storage Queue Data Contributor on the storage account |
 | `azurerm_role_assignment` | `monitoring_contributor` | Monitoring Contributor on Application Insights |
@@ -115,7 +123,8 @@ Created when `enable_key_vault` is true (the default).
 | `azurerm_key_vault` | `reportmate` | RBAC-authorized vault, purge protection on, 7-day soft delete, network default action Allow with an AzureServices bypass |
 | `azurerm_role_assignment` | `current_user` | Key Vault Administrator for the applying principal |
 | `azurerm_role_assignment` | `managed_identity` | Key Vault Secrets User for the container apps' identity |
-| `azurerm_role_assignment` | `devops_group` | Key Vault Administrator for `devops_resource_infrasec_group_object_id` |
+| `azurerm_role_assignment` | `devops_group` | Key Vault Administrator for `devops_resource_infrasec_group_object_id`, unless `enable_devops_group_key_vault_admin` is false |
+| `azurerm_role_assignment` | `access_group` | Key Vault Secrets Officer for `key_vault_access_group_object_id`, when set |
 | `random_password` | `nextauth_secret` | Generated session secret when none is supplied |
 
 Secrets always written: `db-password`, `postgres-server-name`, `db-username`,

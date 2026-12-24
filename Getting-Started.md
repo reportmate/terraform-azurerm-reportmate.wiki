@@ -104,6 +104,20 @@ Expect it to take a while: PostgreSQL Flexible Server creation dominates, and
 the `auth` module contains a deliberate 60-second `time_sleep` waiting for Key
 Vault RBAC to propagate.
 
+The maintenance job runs `reportmate-maintenance:latest` from the configured
+registry (the ACR when `use_custom_registry` is true, otherwise
+`existing_registry_server`), so that image must exist there. With your own ACR,
+`scripts/deploy-maintenance.sh` builds and pushes it; it needs Docker, the Azure
+CLI, `jq`, and the `ACR_NAME` and `RESOURCE_GROUP` environment variables.
+
+```
+ACR_NAME=examplereportmateacr RESOURCE_GROUP=rg-reportmate-prod ./scripts/deploy-maintenance.sh
+```
+
+To run plans and deploys from Azure DevOps, start from the sample pipelines;
+`pipelines/README.md` lists the service connections, variable group and
+environment they need.
+
 ## 5. Find the URLs
 
 The root module exposes only function-app and maintenance-job outputs (see

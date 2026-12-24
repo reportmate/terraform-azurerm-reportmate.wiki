@@ -69,21 +69,20 @@ trade-off rather than an oversight.
 
 ## Guardrails in state
 
-Two resources carry `prevent_destroy`:
-
-- `module.database.azurerm_postgresql_flexible_server.pg`
-- `module.database.azurerm_postgresql_flexible_server_database.db`
-
-Any plan that would replace or destroy either fails outright. That includes
-changes to create-time-only attributes — see [[Upgrading]] for which ones force
-replacement.
+No resource carries `prevent_destroy`. A plan that replaces or destroys the
+PostgreSQL server or database will proceed if applied, so read every plan. That
+includes changes to create-time-only attributes — see [[Upgrading]] for which
+ones force replacement. `enable_database = false` retires the server and the
+maintenance job and requires `api_proxy_upstream`.
 
 ## Conditional module addresses
 
-Three modules use `count`, so their state addresses are indexed:
+Five modules use `count`, so their state addresses are indexed:
 
 | Module | Address | Present when |
 |---|---|---|
+| `database` | `module.database[0]` | `enable_database = true` |
+| `maintenance` | `module.maintenance[0]` | `enable_database = true` |
 | `key_vault` | `module.key_vault[0]` | `enable_key_vault = true` |
 | `functions` | `module.functions[0]` | `enable_functions = true` |
 | `networking` | `module.networking[0]` | `enable_custom_domain = true` and `custom_domain_name != ""` |
@@ -92,6 +91,9 @@ Flipping one of those flags off does not orphan resources — it plans their
 destruction. Turning `enable_key_vault` off destroys the vault (subject to purge
 protection and soft-delete retention) and strips `NEXTAUTH_SECRET` and
 `AZURE_AD_CLIENT_SECRET` from the dashboard container.
+
+`moved` blocks in `main.tf` carry existing state from `module.database` and
+`module.maintenance` to the indexed addresses.
 
 ## The `removed` block
 
