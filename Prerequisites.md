@@ -8,7 +8,7 @@ not as a warning.
 
 | Tool | Constraint | Why |
 |---|---|---|
-| Terraform | 1.7 or later (`versions.tf` declares `>= 1.5`) | `main.tf` contains a `removed` block, which Terraform 1.7 introduced, and resource `precondition`s |
+| Terraform | 1.7 or later | `main.tf` contains a `removed` block, which Terraform 1.7 introduced, and resource `precondition`s |
 | Azure CLI | any recent version | A `null_resource` provisioner shells out to `az ad app update` on every apply (a second one when `enable_oidc_api` is true), and the CLI login is the default credential source |
 
 The `azurerm` provider is pinned to `~> 4.33`, `azuread` to `~> 2.0`, plus

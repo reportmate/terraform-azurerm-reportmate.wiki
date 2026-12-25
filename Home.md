@@ -46,8 +46,7 @@ module provisions everything under that description except the agents.
 
 ## Quick facts
 
-- `versions.tf` declares Terraform `>= 1.5`, `azurerm ~> 4.33`, `azuread ~> 2.0`, `azapi ~> 2.0`;
-  the `removed` block in `main.tf` needs Terraform 1.7 or later.
+- `versions.tf` declares Terraform `>= 1.7`, `azurerm ~> 4.33`, `azuread ~> 2.0`, `azapi ~> 2.0`.
 - The backend is declared as `backend "azurerm" {}` with no inline settings, so
   it must be supplied at `terraform init`.
 - The resource group is read with a `data` source. Terraform does not create it

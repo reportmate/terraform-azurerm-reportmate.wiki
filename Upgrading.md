@@ -7,7 +7,7 @@ variable changes are more expensive than they look.
 
 | Component | Constraint | Declared in |
 |---|---|---|
-| Terraform | `>= 1.5` declared; 1.7 or later needed for the `removed` block | `versions.tf`, `main.tf` |
+| Terraform | `>= 1.7`, the first release with the `removed` block | `versions.tf`, `main.tf` |
 | `hashicorp/azurerm` | `~> 4.33` | `versions.tf`, and again in `modules/key_vault`, `modules/auth`, `modules/maintenance` |
 | `hashicorp/azuread` | `~> 2.0` at the root, `~> 2.47` in `modules/auth` | `versions.tf`, `modules/auth/main.tf` |
 | `hashicorp/random` | `~> 3.1` | `versions.tf`, `modules/key_vault`, `modules/auth` |

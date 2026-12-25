@@ -110,8 +110,8 @@ removed {
 ```
 
 This drops a resource from state without deleting the underlying vault secret,
-which the `key_vault` module still manages. It requires Terraform 1.7 or later
-in practice even though `required_version` says `>= 1.5`. Leave it in place
+which the `key_vault` module still manages. It requires Terraform 1.7 or later,
+which `required_version` enforces. Leave it in place
 until every state file that ever held that resource has been applied at least
 once; removing it early re-introduces the duplicate writer that rotated the
 session secret on every apply.
