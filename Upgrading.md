@@ -122,16 +122,18 @@ another host.
 | Variable | Effect |
 |---|---|
 | `frontdoor_origin_fqdn` | Points the Front Door origin at another host instead of the dashboard container app, with the certificate name check on |
-| `deploy_frontend = false` | Removes the dashboard container app. With a custom domain, set `frontdoor_origin_fqdn` too |
+| `deploy_frontend = false` | Removes the dashboard container app. Requires a custom domain; set `frontdoor_origin_fqdn` too |
 | `api_proxy_upstream` | Turns the API container app into a Caddy reverse proxy to that `https://` URL, so clients using its hostname keep working |
 | `enable_database = false` | Destroys the PostgreSQL server, its data and the maintenance job. Requires `api_proxy_upstream` |
 
 Copy the data off the server before setting `enable_database = false`.
 
-Keep `enable_custom_domain` on when `deploy_frontend` is false: without it the
-Entra ID redirect and homepage URLs are built from a dashboard that no longer
-exists.
+`deploy_frontend = false` without `enable_custom_domain` and `custom_domain_name`
+fails at plan, because the Entra ID redirect and homepage URLs would have no host.
 
 Proxy mode sets the container command but not the image, because Terraform
 ignores image changes on an existing app. Set the API app to a Caddy image with
-`az containerapp update`; the sample deploy pipeline does not do this.
+`az containerapp update`, or set `apiProxyImage` in the sample deploy pipeline to
+a Caddy image, such as `docker.io/library/caddy:2.10`, so the pipeline rolls that
+instead of the API image. With `deploy_frontend = false`, set the pipeline's
+`frontendContainerApp` to `''`.

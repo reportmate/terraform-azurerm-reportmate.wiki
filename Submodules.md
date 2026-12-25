@@ -91,7 +91,7 @@ Called from the root module as `module.containers`.
 | `location` | `string` | required | `data.azurerm_resource_group.rg.location` | Azure region |
 | `container_registry_name` | `string` | required | `var.container_registry_name` | Name of the Azure Container Registry (will be made globally unique) |
 | `use_custom_registry` | `bool` | `false` | `var.use_custom_registry` | Whether to use a custom container registry instead of official images |
-| `container_image` | `string` | `ghcr.io/reportmate/reportmate-app-web:latest` | `var.container_image` | Container image to deploy |
+| `container_image` | `string` | `ghcr.io/reportmate/web:latest` | `var.container_image` | Container image to deploy |
 | `environment` | `string` | `prod` | `var.environment` | Environment (dev, prod, both) |
 | `deploy_dev` | `bool` | `false` | `var.deploy_dev` | Deploy development environment **Declared but not referenced by any resource in this module.** |
 | `deploy_prod` | `bool` | `true` | `var.deploy_prod` | Deploy production environment |

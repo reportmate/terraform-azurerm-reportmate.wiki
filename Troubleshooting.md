@@ -46,6 +46,7 @@ See [[State-and-Backends]].
 | `frontdoor_origin_fqdn must be a bare host name, with no scheme, port or path.` | A URL or port in `frontdoor_origin_fqdn` |
 | `api_proxy_upstream must be an https:// URL.` | A non-HTTPS `api_proxy_upstream` |
 | `enable_database = false needs api_proxy_upstream, …` | The database is retired with nowhere for the API to proxy to |
+| `deploy_frontend = false needs enable_custom_domain = true and custom_domain_name, …` | The dashboard is removed with no custom domain to build the sign-in URLs from |
 
 The `terraform.tfvars.example` file shows `environment = "staging"` in a
 commented block. That value does not pass validation.

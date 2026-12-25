@@ -113,7 +113,7 @@ Everything here is inert unless `enable_functions` is true.
 |---|---|---|---|
 | `use_custom_registry` | `bool` | `false` | Create and use an Azure Container Registry instead of pulling from the registry named by `existing_registry_server` |
 | `acr_admin_enabled` | `bool` | `false` | Turn on the admin account of the ACR this module creates. Nothing in the module needs it |
-| `deploy_frontend` | `bool` | `true` | Create the dashboard container app |
+| `deploy_frontend` | `bool` | `true` | Create the dashboard container app. `false` requires `enable_custom_domain` and `custom_domain_name` |
 | `api_proxy_upstream` | `string` | `""` | An `https://` URL. When set, the API container app only proxies to it. See [[Upgrading]] |
 | `container_environment_name` | `string` | `"reportmate-env"` | Container Apps environment name |
 | `frontend_container_name` | `string` | `"reportmate-web-app-prod"` | Dashboard container app name. Also used to build the CORS origin and the internal DNS name |
@@ -122,7 +122,7 @@ Everything here is inert unless `enable_functions` is true.
 | `api_image_name` | `string` | `"reportmate-api"` | API image name, without registry prefix |
 | `frontend_image_tag` | `string` | `"latest"` | Dashboard image tag. Ignored after create — the deploy pipeline owns the running image |
 | `api_image_tag` | `string` | `"latest"` | API image tag, same caveat |
-| `container_image` | `string` | `"ghcr.io/reportmate/reportmate-app-web:latest"` | Passed through to the containers module but only used to derive a local value; the running image is built from the registry, image name and tag inputs above |
+| `container_image` | `string` | `"ghcr.io/reportmate/web:latest"` | Passed through to the containers module but only used to derive a local value; the running image is built from the registry, image name and tag inputs above |
 
 ## Environment selection
 
